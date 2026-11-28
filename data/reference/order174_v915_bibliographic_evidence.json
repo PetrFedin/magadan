@@ -1,0 +1,117 @@
+{
+  "schema": "MAGADAN-V915-BIBLIOGRAPHIC-EVIDENCE-1",
+  "observed_on": "2026-11-28",
+  "document": {
+    "issuer": "Росводресурсы",
+    "number": "174",
+    "issued_on": "2025-07-07",
+    "registration_number": "83126",
+    "registered_on": "2025-08-01",
+    "title": "Об утверждении Правил использования водных ресурсов Колымского и Усть-Среднеканского водохранилищ"
+  },
+  "observations": [
+    {
+      "id": "consultant_text",
+      "publisher_group": "consultant",
+      "kind": "secondary_text",
+      "url": "https://www.consultant.ru/document/cons_doc_LAW_511518/",
+      "access": "html_observed",
+      "identity": {
+        "issuer": "Росводресурсы",
+        "number": "174",
+        "issued_on": "2025-07-07",
+        "registration_number": "83126",
+        "registered_on": "2025-08-01",
+        "title": "Об утверждении Правил использования водных ресурсов Колымского и Усть-Среднеканского водохранилищ"
+      },
+      "metadata": {
+        "duration_years": 10,
+        "published_limit_label": "Срок действия документа ограничен 15 августа 2035 года",
+        "date_label_value": "2035-08-15"
+      },
+      "notes": "Title, order number and registration shown in document heading; paragraph 3 states ten-year duration. No official original bytes obtained."
+    },
+    {
+      "id": "consultant_registry_index",
+      "publisher_group": "consultant",
+      "kind": "registry_index_lead",
+      "url": "https://minjust.consultant.ru/documents/search?items=100&page=55",
+      "access": "indexed_snippet_only",
+      "identity": {
+        "issuer": "Росводресурсы",
+        "number": "174",
+        "issued_on": "2025-07-07",
+        "registration_number": "83126",
+        "registered_on": "2025-08-01",
+        "title": "Об утверждении Правил использования водных ресурсов Колымского и Усть-Среднеканского водохранилищ"
+      },
+      "metadata": {},
+      "notes": "Indexed result identifies the document in the bank of registered normative acts. Direct opening returned a cache miss. Page count, individual scan URL and file content not verified."
+    },
+    {
+      "id": "sudact_text",
+      "publisher_group": "sudact",
+      "kind": "secondary_text",
+      "url": "https://sudact.ru/law/prikaz-rosvodresursov-ot-07072025-n-174-ob/prikaz/",
+      "access": "indexed_snippet_only",
+      "identity": {
+        "issuer": "Росводресурсы",
+        "number": "174",
+        "issued_on": "2025-07-07",
+        "registration_number": "83126",
+        "registered_on": "2025-08-01",
+        "title": "Об утверждении Правил использования водных ресурсов Колымского и Усть-Среднеканского водохранилищ"
+      },
+      "metadata": {
+        "reported_status": "Документ действующий"
+      },
+      "notes": "Search excerpt gives matching identity and publisher status. No official authenticity or legal opinion."
+    },
+    {
+      "id": "normacs_catalog",
+      "publisher_group": "normacs",
+      "kind": "secondary_catalog",
+      "url": "https://ww.w.normacs.ru/Doclist/doc/27N3D.html",
+      "access": "indexed_snippet_only",
+      "identity": {
+        "issuer": "Росводресурсы",
+        "number": "174",
+        "issued_on": "2025-07-07",
+        "registration_number": "83126",
+        "registered_on": "2025-08-01",
+        "title": "Об утверждении Правил использования водных ресурсов Колымского и Усть-Среднеканского водохранилищ"
+      },
+      "metadata": {
+        "published_limit_label": "Действует по 14.08.2035",
+        "date_label_value": "2035-08-14"
+      },
+      "notes": "Catalog search excerpt shows identity and different end-date wording; commercial text not obtained. Inclusive/exclusive semantics require review."
+    }
+  ],
+  "discovery_checks": [
+    {
+      "query": "site:publication.pravo.gov.ru \"83126\" \"Колымского\"",
+      "result": "no_verified_exact_primary_hit_in_returned_results"
+    },
+    {
+      "query": "site:voda.gov.ru \"174\" \"Колымского\" \"2025\"",
+      "result": "no_verified_exact_primary_hit_in_returned_results"
+    },
+    {
+      "query": "site:minjust.consultant.ru \"83126\" \"174\"",
+      "result": "registry_index_lead_only_direct_fetch_failed"
+    }
+  ],
+  "original": {
+    "obtained": false,
+    "bytes_sha256": null,
+    "official_publication_identifier": null,
+    "signature_verified": false,
+    "revision_verified": false,
+    "rights_review_completed": false,
+    "appendices_verified": false
+  },
+  "scientific_scope": "bibliographic_metadata_only",
+  "field_model_admitted": false,
+  "production_ready": false
+}
