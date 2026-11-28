@@ -1,0 +1,56 @@
+name: HydroKontur V9.14 Secondary Source Admission QA (NOT operational)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v914-source-admission.yml'
+      - 'server/hydro_api/source_admission_v914.py'
+      - 'server/hydro_api/public_curves_quality_v913.py'
+      - 'server/tests_v9/**'
+      - 'data/reference/order174_v913_**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  source-admission-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: server
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify source SHA
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Install scientific testing dependencies
+        run: python -m pip install -r server/requirements-v71.txt
+      - name: Full V9 regression and exact source gate
+        run: |
+          set -euo pipefail
+          python -m pytest server/tests_v9 -q -ra -o xfail_strict=true --maxfail=1 --junitxml=/tmp/v914-junit.xml
+          python scripts/v84_junit_gate.py --junit /tmp/v914-junit.xml --shard v914-source-admission --min-passed 444 --max-skipped 0 --actual-sha "$SOURCE_SHA" --expected-sha "$SOURCE_SHA" \
+            --require-case test_v914_independent_coordinate_agreement_counts \
+            --require-case test_v914_local_flags_cover_adjacent_intervals_and_plateaus \
+            --require-case test_v914_agreement_does_not_authorize_field_use \
+            --require-case test_v914_majority_cannot_hide_third_source_conflict \
+            --require-case test_v914_report_is_deterministic
+      - name: Reproduce admission audit and earlier receipt
+        run: |
+          set -euo pipefail
+          python -m hydro_api.source_admission_v914 > /tmp/v914-one.json
+          python -m hydro_api.source_admission_v914 > /tmp/v914-two.json
+          cmp /tmp/v914-one.json /tmp/v914-two.json
+          python scripts/magadan_public_curves_quality_v913.py
+          git diff --exit-code -- artifacts_v9/magadan_public_curves_quality_v913.json
+          sha256sum /tmp/v914-one.json /tmp/v914-junit.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v914-source-admission-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            /tmp/v914-one.json
+            /tmp/v914-junit.xml
+          if-no-files-found: error
