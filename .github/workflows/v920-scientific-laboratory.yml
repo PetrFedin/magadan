@@ -1,0 +1,60 @@
+name: HydroKontur V9.20 Scientific Research Laboratory (READ ONLY)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v920-scientific-laboratory.yml'
+      - 'server/hydro_api/scientific_*'
+      - 'server/hydro_api/historical_dataset_v916.py'
+      - 'server/tests_v9/**'
+      - 'scripts/browser_qa_v920.py'
+      - 'docs/V920_SCIENTIFIC_LABORATORY_RU.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  research-laboratory:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: server
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify source SHA
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Install research and browser dependencies
+        run: |
+          python -m pip install -r server/requirements-v71.txt -r server/requirements-browser.txt
+          python -m playwright install --with-deps chromium
+      - name: Full V9 regression
+        run: |
+          set -euo pipefail
+          python -m pytest server/tests_v9 -q -ra -o xfail_strict=true --maxfail=1 --junitxml=/tmp/v920-junit.xml
+          python scripts/v84_junit_gate.py --junit /tmp/v920-junit.xml --shard v920-scientific-laboratory --min-passed 530 --max-skipped 0 --actual-sha "$SOURCE_SHA" --expected-sha "$SOURCE_SHA" \
+            --require-case test_v920_four_immutable_receipts_and_prior_ci \
+            --require-case test_v920_cohorts_are_separate_and_counts_reconcile \
+            --require-case test_v920_editorial_projection_normalizes_without_economic_claim \
+            --require-case test_v920_no_raw_observations_or_operating_fields_in_export \
+            --require-case test_v920_read_only_html_has_five_cohorts_and_no_external_runtime
+      - name: Reproduce aggregate report and receipts
+        run: |
+          set -euo pipefail
+          python -m hydro_api.scientific_laboratory_v920 --out-dir /tmp/v920-one
+          python -m hydro_api.scientific_laboratory_v920 --out-dir /tmp/v920-two
+          diff -r /tmp/v920-one /tmp/v920-two
+          git diff --exit-code -- data/r-arcticnet/ artifacts_v9/
+          sha256sum /tmp/v920-one/*.json /tmp/v920-one/index.html
+      - name: Chromium read-only research laboratory
+        run: python scripts/browser_qa_v920.py /tmp/v920-one
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v920-scientific-laboratory-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            /tmp/v920-one/
+            /tmp/v920-junit.xml
+          if-no-files-found: error
