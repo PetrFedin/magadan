@@ -1,0 +1,71 @@
+name: HydroKontur V9.18 Scientific Uncertainty (EXPLORATORY ARCHIVE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v918-scientific-uncertainty.yml'
+      - 'server/hydro_api/scientific_uncertainty_v918.py'
+      - 'server/hydro_api/scientific_backtest_v917.py'
+      - 'server/hydro_api/historical_dataset_v916.py'
+      - 'server/tests_v9/**'
+      - 'scripts/verify_v918_reference.mjs'
+      - 'data/r-arcticnet/**'
+      - 'docs/V918_SCIENTIFIC_UNCERTAINTY_RU.md'
+      - 'notebooks/v918_scientific_uncertainty.ipynb'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scientific-uncertainty-reproducibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: server
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify source SHA
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Install scientific testing dependencies
+        run: python -m pip install -r server/requirements-v71.txt
+      - name: Full V9 regression and exact source gate
+        run: |
+          set -euo pipefail
+          python -m pytest server/tests_v9 -q -ra -o xfail_strict=true --maxfail=1 --junitxml=/tmp/v918-junit.xml
+          python scripts/v84_junit_gate.py --junit /tmp/v918-junit.xml --shard v918-scientific-uncertainty --min-passed 501 --max-skipped 0 --actual-sha "$SOURCE_SHA" --expected-sha "$SOURCE_SHA" \
+            --require-case test_v918_complete_calendar_panel \
+            --require-case test_v918_three_year_paired_contrasts_match_independent_oracle \
+            --require-case test_v918_same_draws_preserve_paired_difference \
+            --require-case test_v918_weight_choice_uses_only_exact_prior_ten_years \
+            --require-case test_v918_adaptive_outer_sample_and_scores_match_oracle \
+            --require-case test_v918_adaptive_difference_is_not_confirmed \
+            --require-case test_v918_research_limits_and_omitted_models_are_explicit
+      - name: Reproduce research receipts and independent JavaScript oracle
+        run: |
+          set -euo pipefail
+          python -m hydro_api.scientific_uncertainty_v918 > /tmp/v918-one.json
+          python -m hydro_api.scientific_uncertainty_v918 > /tmp/v918-two.json
+          cmp /tmp/v918-one.json /tmp/v918-two.json
+          node --version
+          node scripts/verify_v918_reference.mjs /tmp/v918-one.json
+          python -m hydro_api.scientific_backtest_v917 > /tmp/v917-previous.json
+          echo "56bc3e216361687be406fb6656beec478ca51bfdedb32d5aee09207c4aa988c1  /tmp/v917-previous.json" | sha256sum -c -
+          python -m hydro_api.historical_dataset_v916 > /tmp/v916-previous.json
+          echo "d46181b3de8f5c48a0ab6575752a2055aac65f905d2c10e72a7a4879ee4d5e41  /tmp/v916-previous.json" | sha256sum -c -
+          python -m hydro_api.provenance_registry_v915 > /tmp/v915-previous.json
+          echo "51a02530f6d1ad94bdd28eacd41bb84a2532955fa322ca7403518e193ddef358  /tmp/v915-previous.json" | sha256sum -c -
+          python -m hydro_api.source_admission_v914 > /tmp/v914-previous.json
+          echo "3bd5f206c03280448bfb4c50bd1b40641d7d0e71656cb11773ea30c82566e4aa  /tmp/v914-previous.json" | sha256sum -c -
+          git diff --exit-code -- data/r-arcticnet/ artifacts_v9/
+          sha256sum /tmp/v918-one.json /tmp/v918-junit.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v918-scientific-uncertainty-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            /tmp/v918-one.json
+            /tmp/v918-junit.xml
+          if-no-files-found: error
