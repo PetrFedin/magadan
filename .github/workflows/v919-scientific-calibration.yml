@@ -1,0 +1,73 @@
+name: HydroKontur V9.19 Scientific Calibration (EXPLORATORY ARCHIVE)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v919-scientific-calibration.yml'
+      - 'server/hydro_api/scientific_calibration_v919.py'
+      - 'server/hydro_api/scientific_uncertainty_v918.py'
+      - 'server/hydro_api/scientific_backtest_v917.py'
+      - 'server/hydro_api/historical_dataset_v916.py'
+      - 'server/tests_v9/**'
+      - 'scripts/verify_v919_reference.mjs'
+      - 'data/r-arcticnet/**'
+      - 'docs/V919_SCIENTIFIC_CALIBRATION_RU.md'
+      - 'notebooks/v919_scientific_calibration.ipynb'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scientific-calibration-reproducibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: server
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify source SHA
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Install scientific testing dependencies
+        run: python -m pip install -r server/requirements-v71.txt
+      - name: Full V9 regression and exact source gate
+        run: |
+          set -euo pipefail
+          python -m pytest server/tests_v9 -q -ra -o xfail_strict=true --maxfail=1 --junitxml=/tmp/v919-junit.xml
+          python scripts/v84_junit_gate.py --junit /tmp/v919-junit.xml --shard v919-scientific-calibration --min-passed 518 --max-skipped 0 --actual-sha "$SOURCE_SHA" --expected-sha "$SOURCE_SHA" \
+            --require-case test_v919_archive_sample_and_candidate_accounting \
+            --require-case test_v919_finite_sample_rank_is_order_statistic_not_interpolation \
+            --require-case test_v919_calibration_uses_exact_prior_years_and_quarters \
+            --require-case test_v919_selector_strict_boundary_and_stable_tie \
+            --require-case test_v919_independent_outer_numeric_oracle \
+            --require-case test_v919_bootstrap_sensitivity_not_confirmatory \
+            --require-case test_v919_research_boundaries_and_omissions_are_explicit
+      - name: Reproduce research receipts and independent JavaScript oracle
+        run: |
+          set -euo pipefail
+          python -m hydro_api.scientific_calibration_v919 > /tmp/v919-one.json
+          python -m hydro_api.scientific_calibration_v919 > /tmp/v919-two.json
+          cmp /tmp/v919-one.json /tmp/v919-two.json
+          node scripts/verify_v919_reference.mjs /tmp/v919-one.json
+          python -m hydro_api.scientific_uncertainty_v918 > /tmp/v918-previous.json
+          echo "8f65ee91b39c42318c89053ec762c824c45c69f1232d7c4a13aada0f4efcd6aa  /tmp/v918-previous.json" | sha256sum -c -
+          python -m hydro_api.scientific_backtest_v917 > /tmp/v917-previous.json
+          echo "56bc3e216361687be406fb6656beec478ca51bfdedb32d5aee09207c4aa988c1  /tmp/v917-previous.json" | sha256sum -c -
+          python -m hydro_api.historical_dataset_v916 > /tmp/v916-previous.json
+          echo "d46181b3de8f5c48a0ab6575752a2055aac65f905d2c10e72a7a4879ee4d5e41  /tmp/v916-previous.json" | sha256sum -c -
+          python -m hydro_api.provenance_registry_v915 > /tmp/v915-previous.json
+          echo "51a02530f6d1ad94bdd28eacd41bb84a2532955fa322ca7403518e193ddef358  /tmp/v915-previous.json" | sha256sum -c -
+          python -m hydro_api.source_admission_v914 > /tmp/v914-previous.json
+          echo "3bd5f206c03280448bfb4c50bd1b40641d7d0e71656cb11773ea30c82566e4aa  /tmp/v914-previous.json" | sha256sum -c -
+          git diff --exit-code -- data/r-arcticnet/ artifacts_v9/
+          sha256sum /tmp/v919-one.json /tmp/v919-junit.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v919-scientific-calibration-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            /tmp/v919-one.json
+            /tmp/v919-junit.xml
+          if-no-files-found: error
