@@ -1,0 +1,65 @@
+name: HydroKontur V9.17 Scientific Backtesting (ARCHIVE RESEARCH)
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/v917-scientific-backtesting.yml'
+      - 'server/hydro_api/scientific_backtest_v917.py'
+      - 'server/hydro_api/historical_dataset_v916.py'
+      - 'server/tests_v9/**'
+      - 'data/r-arcticnet/**'
+      - 'docs/V917_SCIENTIFIC_BACKTESTING_RU.md'
+      - 'notebooks/v917_scientific_backtesting.ipynb'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  scientific-backtest-reproducibility:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      PYTHONPATH: server
+      SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Verify source SHA
+        run: test "$(git rev-parse HEAD)" = "$SOURCE_SHA"
+      - name: Install scientific testing dependencies
+        run: python -m pip install -r server/requirements-v71.txt
+      - name: Full V9 regression and exact source gate
+        run: |
+          set -euo pipefail
+          python -m pytest server/tests_v9 -q -ra -o xfail_strict=true --maxfail=1 --junitxml=/tmp/v917-junit.xml
+          python scripts/v84_junit_gate.py --junit /tmp/v917-junit.xml --shard v917-scientific-backtesting --min-passed 484 --max-skipped 0 --actual-sha "$SOURCE_SHA" --expected-sha "$SOURCE_SHA" \
+            --require-case test_v917_shared_sample_accounting \
+            --require-case test_v917_reference_scores_independent_recalculation \
+            --require-case test_v917_crps_matches_independent_quadratic_definition \
+            --require-case test_v917_future_target_mutation_cannot_change_forecast \
+            --require-case test_v917_every_calibration_fit_is_strictly_prior \
+            --require-case test_v917_tail_groups_are_descriptive_not_forecast_events \
+            --require-case test_v917_no_false_operational_admission
+      - name: Reproduce research receipts
+        run: |
+          set -euo pipefail
+          python -m hydro_api.scientific_backtest_v917 > /tmp/v917-one.json
+          python -m hydro_api.scientific_backtest_v917 > /tmp/v917-two.json
+          cmp /tmp/v917-one.json /tmp/v917-two.json
+          python -m hydro_api.historical_dataset_v916 > /tmp/v916-previous.json
+          echo "d46181b3de8f5c48a0ab6575752a2055aac65f905d2c10e72a7a4879ee4d5e41  /tmp/v916-previous.json" | sha256sum -c -
+          python -m hydro_api.provenance_registry_v915 > /tmp/v915-previous.json
+          echo "51a02530f6d1ad94bdd28eacd41bb84a2532955fa322ca7403518e193ddef358  /tmp/v915-previous.json" | sha256sum -c -
+          python -m hydro_api.source_admission_v914 > /tmp/v914-previous.json
+          echo "3bd5f206c03280448bfb4c50bd1b40641d7d0e71656cb11773ea30c82566e4aa  /tmp/v914-previous.json" | sha256sum -c -
+          git diff --exit-code -- data/r-arcticnet/ artifacts_v9/
+          sha256sum /tmp/v917-one.json /tmp/v917-junit.xml
+      - uses: actions/upload-artifact@v4
+        with:
+          name: v917-scientific-backtesting-${{ github.event.pull_request.head.sha || github.sha }}
+          path: |
+            /tmp/v917-one.json
+            /tmp/v917-junit.xml
+          if-no-files-found: error
